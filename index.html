@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4338ca">
+<title>StudySpace Library</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#172033;font-family:system-ui,-apple-system,Arial,sans-serif}
+header{background:#4338ca;color:white;padding:18px 16px;position:sticky;top:0;z-index:2;box-shadow:0 3px 12px #1112}
+header h1{margin:0;font-size:21px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:900px;margin:auto;padding:16px 13px 40px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:13px}
+.stat,.panel{background:white;border:1px solid #e4e8f0;border-radius:15px;padding:14px;box-shadow:0 2px 8px #15203b08}
+.stat small{font-size:11px;color:#64748b}.stat b{display:block;font-size:21px;margin-top:5px}
+h2{font-size:17px;margin:0 0 10px}label{display:block;font-size:12px;font-weight:700;color:#475569;margin:10px 0 5px}
+input{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px;background:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+button{border:0;border-radius:10px;padding:10px 13px;background:#4338ca;color:#fff;font-weight:700;font-size:13px}
+button.alt{background:#eef2ff;color:#3730a3}button.del{background:#fff1f2;color:#be123c}
+#search{margin:12px 0}.student{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #edf0f5}
+.student:last-child{border:0}.student b{display:block}.muted{font-size:12px;color:#64748b;margin-top:3px}.tag{font-size:11px;padding:4px 7px;border-radius:20px;background:#ecfdf5;color:#047857;display:inline-block}.due{background:#fff7ed;color:#c2410c}
+.empty{text-align:center;color:#64748b;padding:22px 5px;font-size:13px}.note{font-size:12px;color:#8a4b08;background:#fff7ed;padding:10px;border-radius:10px;margin:0 0 13px}
+@media(max-width:420px){.stat b{font-size:18px}.stat{padding:11px}}
+</style>
+</head>
+<body>
+<header><h1>📚 StudySpace Library</h1><p>Simple student & fees register</p></header>
+<main>
+<div class="note">Data is saved only in this browser on this phone. It does not sync to other devices. Use Export Backup regularly.</div>
+<section class="stats">
+ <div class="stat"><small>Total students</small><b id="total">0</b></div>
+ <div class="stat"><small>Fees received</small><b id="received">₹0</b></div>
+ <div class="stat"><small>Fees pending</small><b id="pending">₹0</b></div>
+</section>
+<section class="panel">
+<h2 id="formTitle">Add student</h2>
+<form id="form">
+ <input type="hidden" id="editId">
+ <label>Student name *</label><input id="name" required maxlength="80" placeholder="Enter student name">
+ <div class="grid">
+  <div><label>Mobile</label><input id="mobile" inputmode="numeric" maxlength="15" placeholder="Optional"></div>
+  <div><label>Seat number</label><input id="seat" maxlength="20" placeholder="e.g. A12"></div>
+  <div><label>Monthly fee (₹)</label><input id="fee" type="number" min="0" value="800" required></div>
+  <div><label>Paid (₹)</label><input id="paid" type="number" min="0" value="0" required></div>
+ </div>
+ <div class="actions"><button id="saveBtn">Save student</button><button type="reset" class="alt" id="clearBtn">Clear</button></div>
+</form>
+</section>
+<section class="panel" style="margin-top:13px">
+ <h2>Student records</h2>
+ <input id="search" placeholder="Search name, mobile or seat...">
+ <div id="list"></div>
+ <div class="actions">
+  <button class="alt" id="exportBtn">Export backup</button>
+  <button class="alt" id="importBtn">Import backup</button>
+  <input type="file" id="fileInput" accept="application/json,.json" hidden>
+ </div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), KEY="studyspace_students_v1";
+let students=[];try{students=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){students=[]}
+const money=n=>"₹"+(Number(n)||0).toLocaleString("en-IN");
+function save(){localStorage.setItem(KEY,JSON.stringify(students));render()}
+function clearForm(){ $("form").reset();$("editId").value="";$("fee").value=800;$("paid").value=0;$("formTitle").textContent="Add student";$("saveBtn").textContent="Save student"}
+$("form").addEventListener("submit",e=>{
+ e.preventDefault();let id=$("editId").value;
+ let fee=Number($("fee").value),paid=Number($("paid").value);
+ if(!Number.isFinite(fee)||!Number.isFinite(paid)||fee<0||paid<0||paid>fee){alert("Please check fee amounts. Paid cannot be greater than monthly fee.");return}
+ let item={id:id||String(Date.now()),name:$("name").value.trim(),mobile:$("mobile").value.trim(),seat:$("seat").value.trim(),fee,paid};
+ if(!item.name){alert("Student name is required.");return}
+ if(id){students=students.map(s=>s.id===id?item:s)}else{students.unshift(item)}
+ save();clearForm();
+});
+$("clearBtn").addEventListener("click",()=>setTimeout(clearForm,0));
+function edit(id){let s=students.find(x=>x.id===id);if(!s)return;$("editId").value=s.id;$("name").value=s.name;$("mobile").value=s.mobile;$("seat").value=s.seat;$("fee").value=s.fee;$("paid").value=s.paid;$("formTitle").textContent="Edit student";$("saveBtn").textContent="Update student";window.scrollTo({top:0,behavior:"smooth"})}
+function del(id){if(confirm("Delete this student record?")){students=students.filter(s=>s.id!==id);save()}}
+function render(){
+ $("total").textContent=students.length;
+ $("received").textContent=money(students.reduce((a,s)=>a+(+s.paid||0),0));
+ $("pending").textContent=money(students.reduce((a,s)=>a+Math.max(0,(+s.fee||0)-(+s.paid||0)),0));
+ let q=$("search").value.toLowerCase().trim(),arr=students.filter(s=>[s.name,s.mobile,s.seat].some(v=>String(v||"").toLowerCase().includes(q)));
+ if(!arr.length){$("list").innerHTML='<div class="empty">No student records yet.</div>';return}
+ $("list").innerHTML=arr.map(s=>{let due=Math.max(0,(+s.fee||0)-(+s.paid||0));let safe=v=>String(v||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));return `<div class="student"><div style="min-width:0"><b>${safe(s.name)}</b><div class="muted">Seat: ${safe(s.seat||"—")} · ${safe(s.mobile||"No mobile")}</div><div class="muted">Paid ${money(s.paid)} / ${money(s.fee)}</div><span class="tag ${due?"due":""}">${due?"Due "+money(due):"Paid"}</span></div><div class="actions" style="margin:0;flex-direction:column"><button class="alt" onclick="edit('${s.id}')">Edit</button><button class="del" onclick="del('${s.id}')">Delete</button></div></div>`}).join("");
+}
+$("search").addEventListener("input",render);
+$("exportBtn").addEventListener("click",()=>{let blob=new Blob([JSON.stringify(students,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="studyspace-backup.json";a.click();URL.revokeObjectURL(a.href)});
+$("importBtn").addEventListener("click",()=>$("fileInput").click());
+$("fileInput").addEventListener("change",async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!Array.isArray(data)||!data.every(x=>x&&typeof x.name==="string"))throw Error();if(confirm("Import will replace current records. Continue?")){students=data;save()}}catch(err){alert("Backup file is not valid.")}e.target.value=""});
+render();
+</script>
+</body></html>
